@@ -1,0 +1,9 @@
+[Unit]
+Description=Run Newsbot daily at 06:00 WITA
+
+[Timer]
+OnCalendar=*-*-* 06:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

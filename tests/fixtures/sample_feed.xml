@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Sample Tech Feed</title>
+    <link>https://example.com/</link>
+    <description>Sample RSS feed for unit tests</description>
+    <item>
+      <title>AI Agents Transform Python Workflows!</title>
+      <link>https://EXAMPLE.COM/posts/ai-agents/?utm_source=rss&amp;fbclid=123</link>
+      <pubDate>Wed, 09 Dec 2026 05:00:00 GMT</pubDate>
+      <description>&lt;p&gt;A deep dive into AI agents and Python.&lt;/p&gt;</description>
+    </item>
+    <item>
+      <title>AI Agents Transform Python Workflows</title>
+      <link>https://example.com/posts/ai-agents-mirror/</link>
+      <pubDate>Wed, 09 Dec 2026 04:00:00 GMT</pubDate>
+      <description>Duplicate title from another URL.</description>
+    </item>
+    <item>
+      <title>Gardening Tips for Beginners</title>
+      <link>https://example.com/posts/gardening/</link>
+      <pubDate>Wed, 09 Dec 2026 03:00:00 GMT</pubDate>
+      <description>How to grow tomatoes in small spaces.</description>
+    </item>
+  </channel>
+</rss>

@@ -1,0 +1,15 @@
+[Unit]
+Description=Newsbot Daily RSS Scraping Pipeline
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/newsbot
+ExecStart=/opt/newsbot/.venv/bin/newsbot run
+StandardOutput=journal
+StandardError=journal
+EnvironmentFile=-/opt/newsbot/.env
+
+[Install]
+WantedBy=multi-user.target

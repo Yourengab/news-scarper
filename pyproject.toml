@@ -1,0 +1,35 @@
+[project]
+name = "newsbot"
+version = "0.1.0"
+description = "Daily RSS news scraping pipeline with SQLite storage and Typer CLI"
+readme = "PRD.md"
+requires-python = ">=3.12"
+dependencies = [
+    "feedparser>=6.0.11",
+    "httpx>=0.27.0",
+    "pydantic>=2.9.0",
+    "python-dotenv>=1.0.1",
+    "pyyaml>=6.0.2",
+    "trafilatura>=1.12.0",
+    "typer>=0.12.5",
+]
+
+[project.scripts]
+newsbot = "newsbot.cli:app"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/newsbot"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+    "respx>=0.21.1",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

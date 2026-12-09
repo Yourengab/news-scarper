@@ -1,0 +1,107 @@
+global:
+  db_path: "history.db"
+  user_agent: "newsbot/1.0 (+https://github.com/yourengab/scraping-bot)"
+  default_delay_seconds: 3.0
+  max_retries: 3
+  timeout_seconds: 20.0
+  dedup_window_days: 7
+  min_content_chars: 300
+  default_max_per_run: 4
+
+categories:
+  tech:
+    keywords:
+      - ai
+      - llm
+      - python
+      - rust
+      - linux
+      - open source
+      - security
+      - cloud
+      - database
+      - startup
+  riset:
+    keywords:
+      - transformer
+      - reinforcement learning
+      - benchmark
+      - reasoning
+      - agent
+      - fine-tuning
+      - multimodal
+  berita_umum:
+    keywords:
+      - teknologi
+      - ekonomi
+      - kebijakan
+      - infrastruktur
+      - energi
+      - digital
+      - pemerintah
+  bisnis:
+    keywords:
+      - market
+      - earnings
+      - economy
+      - inflation
+      - investment
+      - tech
+      - merger
+
+sources:
+  - name: "Hacker News"
+    feed_url: "https://hnrss.org/frontpage"
+    language: "EN"
+    category: "tech"
+    enabled: true
+    max_per_run: 4
+    delay_seconds: 3.0
+
+  - name: "arXiv cs.AI & cs.LG"
+    feed_url: "https://rss.arxiv.org/rss/cs.AI+cs.LG"
+    language: "EN"
+    category: "riset"
+    enabled: true
+    max_per_run: 4
+    delay_seconds: 3.0
+
+  - name: "The Verge"
+    feed_url: "https://www.theverge.com/rss/index.xml"
+    language: "EN"
+    category: "tech"
+    enabled: true
+    max_per_run: 4
+    delay_seconds: 3.0
+
+  - name: "Antara"
+    feed_url: "https://www.antaranews.com/rss/terkini.xml"
+    language: "ID"
+    category: "berita_umum"
+    enabled: true
+    max_per_run: 4
+    delay_seconds: 3.0
+
+  - name: "Republika"
+    feed_url: "https://www.republika.co.id/rss"
+    language: "ID"
+    category: "berita_umum"
+    enabled: true
+    max_per_run: 4
+    delay_seconds: 3.0
+
+  - name: "BBC Technology"
+    feed_url: "https://feeds.bbci.co.uk/news/technology/rss.xml"
+    language: "EN"
+    category: "berita_umum"
+    enabled: true
+    max_per_run: 4
+    delay_seconds: 3.0
+
+  - name: "CNBC"
+    feed_url: "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114"
+    language: "EN"
+    category: "bisnis"
+    enabled: true
+    max_per_run: 4
+    delay_seconds: 3.0
