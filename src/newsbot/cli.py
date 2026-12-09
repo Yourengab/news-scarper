@@ -10,6 +10,8 @@ from typing import Optional
 import typer
 
 from newsbot.config import load_config
+from newsbot.cultural.export import export_cultural_dataset
+from newsbot.cultural.repo import CulturalRepository
 from newsbot.logging_setup import setup_logging
 from newsbot.notify import send_notification
 from newsbot.pipeline.extract import run_extract
@@ -19,7 +21,9 @@ from newsbot.store.db import Database
 
 app = typer.Typer(help="Newsbot: Daily RSS news scraping pipeline.")
 sources_app = typer.Typer(help="Manage and inspect configured sources.")
+cultural_app = typer.Typer(help="Manage Bali Cultural Research Dataset.")
 app.add_typer(sources_app, name="sources")
+app.add_typer(cultural_app, name="cultural")
 
 
 @app.command()
@@ -164,6 +168,33 @@ def sources_list(
             f"[{row['id']}] {row['name']} | max={row['max_per_run']} | "
             f"delay={row['delay_seconds']}s | {row['feed_url']}"
         )
+
+
+@cultural_app.command("stats")
+def cultural_stats(
+    config_path: str = typer.Option("config/config.yaml", "--config", help="Path to config.yaml."),
+) -> None:
+    """Show Bali Cultural Research Dataset statistics."""
+    cfg = load_config(config_path)
+    with Database(cfg.global_cfg.db_path) as db:
+        repo = CulturalRepository(db)
+        stats = repo.get_stats()
+    for table, count in stats.items():
+        typer.echo(f"{table}: {count}")
+
+
+@cultural_app.command("export")
+def cultural_export(
+    format: str = typer.Option("json", "--format", help="Export format: json, jsonl, or csv."),
+    output: str = typer.Option("exports/cultural_dataset.json", "--output", help="Output file path."),
+    config_path: str = typer.Option("config/config.yaml", "--config", help="Path to config.yaml."),
+) -> None:
+    """Export Bali Cultural Research Dataset."""
+    cfg = load_config(config_path)
+    with Database(cfg.global_cfg.db_path) as db:
+        repo = CulturalRepository(db)
+        count = export_cultural_dataset(repo=repo, output_path=output, fmt=format)
+    typer.echo(f"Exported {count} cultural entities to {output}")
 
 
 if __name__ == "__main__":
