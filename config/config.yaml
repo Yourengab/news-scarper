@@ -48,6 +48,68 @@ categories:
       - investment
       - tech
       - merger
+  ai_ml:
+    keywords:
+      - llm
+      - large language model
+      - generative ai
+      - ai agent
+      - machine learning
+      - deep learning
+      - computer vision
+      - robotics
+      - open source
+      - ai regulation
+  global_economy_ai:
+    keywords:
+      - economy
+      - inflation
+      - interest rate
+      - federal reserve
+      - productivity
+      - labor
+      - employment
+      - macroeconomic
+      - central bank
+      - gdp
+  investment_markets:
+    keywords:
+      - stock
+      - equity
+      - bond
+      - etf
+      - crypto
+      - bitcoin
+      - commodity
+      - venture capital
+      - funding
+      - market
+  emerging_tech:
+    keywords:
+      - cybersecurity
+      - semiconductor
+      - chip
+      - cloud
+      - quantum
+      - software
+      - open source
+      - hardware
+      - robotics
+      - vulnerability
+  bali_culture_research:
+    keywords:
+      - bali
+      - budaya
+      - tradisi
+      - adat
+      - aksara
+      - sastra
+      - lontar
+      - tari
+      - subak
+      - pariwisata
+      - pelestarian
+      - seni
 
 sources:
   - name: "Hacker News"
@@ -102,6 +164,83 @@ sources:
     feed_url: "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114"
     language: "EN"
     category: "bisnis"
+    enabled: true
+    max_per_run: 4
+    delay_seconds: 3.0
+
+  # --- AI & Machine Learning ---
+  - name: "MIT Technology Review"
+    feed_url: "https://www.technologyreview.com/feed/"
+    language: "EN"
+    category: "ai_ml"
+    enabled: true
+    max_per_run: 4
+    delay_seconds: 3.0
+
+  - name: "TechCrunch AI"
+    feed_url: "https://techcrunch.com/category/artificial-intelligence/feed/"
+    language: "EN"
+    category: "ai_ml"
+    enabled: true
+    max_per_run: 4
+    delay_seconds: 3.0
+
+  - name: "arXiv cs.CV, cs.RO & cs.CL"
+    feed_url: "https://rss.arxiv.org/rss/cs.CV+cs.RO+cs.CL"
+    language: "EN"
+    category: "ai_ml"
+    enabled: true
+    max_per_run: 4
+    delay_seconds: 3.0
+
+  # --- Global Economy & AI ---
+  - name: "Federal Reserve Press Releases"
+    feed_url: "https://www.federalreserve.gov/feeds/press_all.xml"
+    language: "EN"
+    category: "global_economy_ai"
+    enabled: true
+    max_per_run: 4
+    delay_seconds: 3.0
+
+  # --- Investment & Financial Markets ---
+  - name: "Investing.com News"
+    feed_url: "https://www.investing.com/rss/news.rss"
+    language: "EN"
+    category: "investment_markets"
+    enabled: true
+    max_per_run: 4
+    delay_seconds: 3.0
+
+  # --- Emerging Technology ---
+  - name: "Ars Technica"
+    feed_url: "https://feeds.arstechnica.com/arstechnica/index"
+    language: "EN"
+    category: "emerging_tech"
+    enabled: true
+    max_per_run: 4
+    delay_seconds: 3.0
+
+  - name: "Wired"
+    feed_url: "https://www.wired.com/feed/rss"
+    language: "EN"
+    category: "emerging_tech"
+    enabled: true
+    max_per_run: 4
+    delay_seconds: 3.0
+
+  - name: "BleepingComputer"
+    feed_url: "https://www.bleepingcomputer.com/feed/"
+    language: "EN"
+    category: "emerging_tech"
+    enabled: true
+    max_per_run: 4
+    delay_seconds: 3.0
+
+  # --- Bali Culture & Research ---
+  - name: "Mudra: Jurnal Seni Budaya"
+    feed_url: "https://jurnal.isi-dps.ac.id/index.php/mudra/gateway/plugin/WebFeedGatewayPlugin/rss2"
+    language: "ID"
+    category: "bali_culture_research"
     enabled: true
     max_per_run: 4
     delay_seconds: 3.0
