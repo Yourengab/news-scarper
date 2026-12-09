@@ -55,6 +55,14 @@ class NotificationConfig(BaseModel):
     smtp_to: str = ""
 
 
+class OllamaConfig(BaseModel):
+    """Local Ollama AI summarization configuration."""
+
+    base_url: str = "http://127.0.0.1:11434"
+    model: str = "qwen3:4b"
+    timeout: float = 180.0
+
+
 class AppConfig(BaseModel):
     """Root application configuration."""
 
@@ -62,6 +70,7 @@ class AppConfig(BaseModel):
     categories: dict[str, CategoryConfig] = Field(default_factory=dict)
     sources: list[SourceConfig] = Field(default_factory=list)
     notifications: NotificationConfig = Field(default_factory=NotificationConfig)
+    ollama: OllamaConfig = Field(default_factory=OllamaConfig)
 
     model_config = {"populate_by_name": True}
 
@@ -91,4 +100,10 @@ def load_config(
         smtp_to=os.getenv("SMTP_TO", ""),
     )
 
-    return AppConfig(**raw, notifications=notifications)
+    ollama = OllamaConfig(
+        base_url=os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434"),
+        model=os.getenv("OLLAMA_MODEL", "qwen3:4b"),
+        timeout=float(os.getenv("OLLAMA_TIMEOUT", "180") or "180"),
+    )
+
+    return AppConfig(**raw, notifications=notifications, ollama=ollama)

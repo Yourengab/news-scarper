@@ -205,19 +205,23 @@ class Database:
                 return None
             return int(cur.lastrowid)
 
-    def get_articles_by_status(self, status: str) -> list[sqlite3.Row]:
-        """Fetch all articles with a given status, joined with source metadata."""
-        return self.conn.execute(
-            """
+    def get_articles_by_status(
+        self, status: str, run_id: int | None = None
+    ) -> list[sqlite3.Row]:
+        """Fetch articles with a given status, optionally filtered by run_id."""
+        query = """
             SELECT a.*, s.name AS source_name, s.delay_seconds AS source_delay_seconds,
                    s.max_per_run AS source_max_per_run
             FROM articles a
             JOIN sources s ON s.id = a.source_id
             WHERE a.status = ?
-            ORDER BY a.id ASC
-            """,
-            (status,),
-        ).fetchall()
+        """
+        params: list[Any] = [status]
+        if run_id is not None:
+            query += " AND a.run_id = ?"
+            params.append(run_id)
+        query += " ORDER BY a.id ASC"
+        return self.conn.execute(query, params).fetchall()
 
     def update_article_status(
         self,
@@ -345,3 +349,112 @@ class Database:
         query += " ORDER BY a.id ASC"
         rows = self.conn.execute(query, params).fetchall()
         return [dict(row) for row in rows]
+
+    # --- Summaries & Newsletter ---
+
+    def save_article_summary(
+        self,
+        *,
+        article_id: int,
+        summary: str,
+        model: str,
+        content_hash: str | None,
+        status: str,
+    ) -> None:
+        """Persist or update an AI/fallback summary for an article."""
+        with self.conn:
+            self.conn.execute(
+                """
+                INSERT INTO article_summaries (
+                    article_id, summary, model, content_hash, status, summarized_at
+                ) VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(article_id) DO UPDATE SET
+                    summary = excluded.summary,
+                    model = excluded.model,
+                    content_hash = excluded.content_hash,
+                    status = excluded.status,
+                    summarized_at = excluded.summarized_at
+                """,
+                (article_id, summary, model, content_hash, status, utc_now_iso()),
+            )
+
+    def get_article_summary(self, article_id: int) -> sqlite3.Row | None:
+        """Return the stored summary row for an article, if any."""
+        return self.conn.execute(
+            "SELECT * FROM article_summaries WHERE article_id = ?",
+            (article_id,),
+        ).fetchone()
+
+    def has_valid_summary(
+        self, article_id: int, model: str, content_hash: str | None
+    ) -> bool:
+        """Check whether an article already has a valid summary for the same model and content."""
+        row = self.conn.execute(
+            """
+            SELECT model, content_hash, status
+            FROM article_summaries
+            WHERE article_id = ?
+            """,
+            (article_id,),
+        ).fetchone()
+        if row is None:
+            return False
+        if row["status"] != "success":
+            return False
+        if row["model"] != model:
+            return False
+        if content_hash is not None and row["content_hash"] != content_hash:
+            return False
+        return True
+
+    def get_extracted_articles_for_run(self, run_id: int) -> list[sqlite3.Row]:
+        """Return extracted articles belonging to a specific run, with content and summary."""
+        return self.conn.execute(
+            """
+            SELECT
+                a.id,
+                a.title,
+                a.url_canonical,
+                a.published_at,
+                a.rss_summary,
+                a.content_hash,
+                a.content_source,
+                s.name AS source_name,
+                c.text AS content_text,
+                sm.summary AS ai_summary,
+                sm.status AS summary_status,
+                sm.model AS summary_model
+            FROM articles a
+            JOIN sources s ON s.id = a.source_id
+            LEFT JOIN article_content c ON c.article_id = a.id
+            LEFT JOIN article_summaries sm ON sm.article_id = a.id
+            WHERE a.run_id = ? AND a.status = 'extracted'
+            ORDER BY a.id ASC
+            """,
+            (run_id,),
+        ).fetchall()
+
+    def is_newsletter_sent(self, run_id: int) -> bool:
+        """Return True if a newsletter was already sent for this run_id."""
+        row = self.conn.execute(
+            "SELECT 1 FROM newsletter_deliveries WHERE run_id = ? AND status = 'sent'",
+            (run_id,),
+        ).fetchone()
+        return row is not None
+
+    def record_newsletter_delivery(
+        self, run_id: int, status: str, error: str | None = None
+    ) -> None:
+        """Record newsletter delivery outcome for a run_id."""
+        with self.conn:
+            self.conn.execute(
+                """
+                INSERT INTO newsletter_deliveries (run_id, sent_at, status, error)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(run_id) DO UPDATE SET
+                    sent_at = excluded.sent_at,
+                    status = excluded.status,
+                    error = excluded.error
+                """,
+                (run_id, utc_now_iso(), status, error),
+            )

@@ -25,7 +25,7 @@ app.add_typer(sources_app, name="sources")
 @app.command()
 def run(
     stage: Optional[str] = typer.Option(
-        None, "--stage", help="Run a single stage: ingest, select, fetch, or extract."
+        None, "--stage", help="Run a single stage: ingest, select, fetch, extract, or summarize."
     ),
     config_path: str = typer.Option("config/config.yaml", "--config", help="Path to config.yaml."),
 ) -> None:
