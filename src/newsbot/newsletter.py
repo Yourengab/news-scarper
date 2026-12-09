@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from collections import OrderedDict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -21,111 +22,197 @@ logger = logging.getLogger(__name__)
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 
 CATEGORY_ORDER = (
-    "Artificial Intelligence",
-    "Cybersecurity",
-    "Technology",
+    "Bali Culture & Research",
+    "Global Economy & AI",
+    "AI & Machine Learning",
+    "Investment & Financial Markets",
+    "Emerging Technology",
     "Science & Research",
     "Business & Economy",
-    "Politics & Policy",
+    "Technology",
+    "General News",
     "Other",
 )
 
+_SPECIFIC_CATEGORIES = frozenset(
+    {
+        "Bali Culture & Research",
+        "Global Economy & AI",
+        "AI & Machine Learning",
+        "Investment & Financial Markets",
+        "Emerging Technology",
+    }
+)
+
+_CONFIG_CATEGORY_MAP: dict[str, str] = {
+    "ai_ml": "AI & Machine Learning",
+    "global_economy_ai": "Global Economy & AI",
+    "investment_markets": "Investment & Financial Markets",
+    "emerging_tech": "Emerging Technology",
+    "bali_culture_research": "Bali Culture & Research",
+    "tech": "Technology",
+    "riset": "Science & Research",
+    "bisnis": "Business & Economy",
+    "berita_umum": "General News",
+}
+
 _BUILTIN_CATEGORY_KEYWORDS: dict[str, tuple[str, ...]] = {
-    "Artificial Intelligence": (
-        "ai",
+    "AI & Machine Learning": (
         "artificial intelligence",
+        "large language model",
         "llm",
+        "generative ai",
+        "ai agent",
+        "machine learning",
+        "deep learning",
+        "computer vision",
+        "neural network",
         "gpt",
         "claude",
         "gemini",
         "ollama",
-        "machine learning",
-        "deep learning",
-        "neural",
-        "agent",
         "multimodal",
-        "generative",
+        "ai regulation",
     ),
-    "Cybersecurity": (
+    "Global Economy & AI": (
+        "macroeconomic",
+        "ekonomi makro",
+        "federal reserve",
+        "central bank",
+        "bank sentral",
+        "interest rate",
+        "suku bunga",
+        "inflation",
+        "inflasi",
+        "gdp",
+        "imf",
+        "world bank",
+    ),
+    "Investment & Financial Markets": (
+        "stock",
+        "saham",
+        "equity",
+        "bond",
+        "obligasi",
+        "etf",
+        "crypto",
+        "cryptocurrency",
+        "bitcoin",
+        "commodity",
+        "komoditas",
+        "venture capital",
+        "startup funding",
+        "ipo",
+        "pasar modal",
+        "investasi",
+    ),
+    "Emerging Technology": (
         "cybersecurity",
-        "security",
         "ransomware",
         "malware",
         "vulnerability",
-        "cve",
-        "breach",
-        "hack",
         "zero-day",
-        "phishing",
-        "encryption",
+        "cve",
+        "semiconductor",
+        "chip",
+        "quantum computing",
+        "cloud computing",
+        "robotics",
+        "open source",
+        "software engineering",
     ),
     "Science & Research": (
-        "research",
-        "riset",
         "arxiv",
-        "paper",
-        "study",
         "benchmark",
         "transformer",
         "reinforcement learning",
         "fine-tuning",
-        "quantum",
-        "physics",
-        "biology",
+        "research paper",
+        "penelitian",
+        "riset",
     ),
     "Business & Economy": (
-        "business",
-        "bisnis",
-        "economy",
-        "ekonomi",
-        "market",
         "earnings",
-        "inflation",
-        "investment",
-        "startup",
+        "revenue",
         "merger",
         "acquisition",
-        "funding",
-        "ipo",
-        "revenue",
-    ),
-    "Politics & Policy": (
-        "politics",
-        "policy",
-        "kebijakan",
-        "pemerintah",
-        "regulation",
-        "regulasi",
-        "law",
-        "senate",
-        "election",
-        "parliament",
-        "menteri",
-        "undang-undang",
+        "bisnis",
+        "business",
+        "perusahaan",
     ),
     "Technology": (
-        "technology",
-        "teknologi",
         "python",
         "rust",
         "linux",
-        "open source",
-        "cloud",
         "database",
         "software",
         "hardware",
-        "chip",
-        "semiconductor",
-        "digital",
+        "teknologi",
+        "technology",
+    ),
+    "General News": (
+        "pemerintah",
+        "kebijakan",
+        "infrastruktur",
+        "energi",
+        "berita",
+        "politik",
     ),
 }
 
-_CONFIG_CATEGORY_MAP: dict[str, str] = {
-    "tech": "Technology",
-    "riset": "Science & Research",
-    "bisnis": "Business & Economy",
-    "berita_umum": "Politics & Policy",
-}
+_BALI_CULTURE_TERMS = (
+    "tradisi",
+    "adat",
+    "ritual",
+    "aksara",
+    "sastra",
+    "lontar",
+    "manuskrip",
+    "warisan",
+    "heritage",
+    "arsitektur",
+    "subak",
+    "antropologi",
+    "sosiologi",
+    "pelestarian",
+    "budaya",
+    "culture",
+    "cultural",
+    "tari",
+    "seni",
+    "penelitian",
+    "riset",
+    "jurnal",
+    "kajian",
+    "komodifikasi",
+)
+
+_AI_TERMS = ("ai", "artificial intelligence", "llm", "generative ai", "machine learning", "automation")
+_ECONOMY_TERMS = (
+    "economy",
+    "ekonomi",
+    "macroeconomic",
+    "productivity",
+    "produktivitas",
+    "labor",
+    "tenaga kerja",
+    "employment",
+    "inflation",
+    "inflasi",
+    "interest rate",
+    "suku bunga",
+    "gdp",
+    "central bank",
+    "federal reserve",
+)
+
+
+def _has_keyword(haystack: str, keyword: str) -> bool:
+    """Match keyword using word boundaries to avoid partial-word false positives."""
+    kw = keyword.strip().lower()
+    if not kw:
+        return False
+    return re.search(rf"\b{re.escape(kw)}\b", haystack) is not None
 
 
 def classify_article(
@@ -135,28 +222,44 @@ def classify_article(
     ai_summary: str,
     config_categories: dict[str, CategoryConfig] | None = None,
 ) -> str:
-    """Classify an article into a newsletter category using keyword matching."""
+    """Classify an article into a newsletter category with specificity rules."""
     haystack = f"{title} {rss_summary} {ai_summary}".lower()
-
     scores: dict[str, int] = {cat: 0 for cat in CATEGORY_ORDER if cat != "Other"}
 
-    # Prioritize keywords from config.yaml categories
+    # 1. Config-driven keyword matching (skip bali_culture_research here; handled with strict rule below)
     if config_categories:
         for cfg_name, cfg_cat in config_categories.items():
             target_cat = _CONFIG_CATEGORY_MAP.get(cfg_name.lower())
-            if not target_cat:
+            if not target_cat or target_cat == "Bali Culture & Research":
                 continue
             for kw in cfg_cat.keywords:
-                if kw.lower() in haystack:
+                if _has_keyword(haystack, kw):
                     scores[target_cat] += 2
 
-    # Built-in keyword matching
+    # 2. Built-in keyword matching
     for cat, keywords in _BUILTIN_CATEGORY_KEYWORDS.items():
         for kw in keywords:
-            if kw in haystack:
+            if _has_keyword(haystack, kw):
                 scores[cat] += 1
 
-    best_cat = max(scores, key=lambda c: scores[c])
+    # 3. Combination rule: Bali Culture & Research requires Bali + cultural/research relevance
+    has_bali = _has_keyword(haystack, "bali") or _has_keyword(haystack, "balinese")
+    if has_bali:
+        culture_hits = sum(1 for term in _BALI_CULTURE_TERMS if _has_keyword(haystack, term))
+        if culture_hits > 0:
+            scores["Bali Culture & Research"] += 4 + culture_hits
+
+    # 4. Combination rule: Global Economy & AI requires both economy and AI signals
+    has_ai = any(_has_keyword(haystack, t) for t in _AI_TERMS)
+    has_econ = any(_has_keyword(haystack, t) for t in _ECONOMY_TERMS)
+    if has_ai and has_econ:
+        scores["Global Economy & AI"] += 5
+
+    # 5. Prioritize specific categories over general categories
+    best_cat = max(
+        scores,
+        key=lambda c: (scores[c] + (1 if c in _SPECIFIC_CATEGORIES and scores[c] > 0 else 0), -CATEGORY_ORDER.index(c)),
+    )
     if scores[best_cat] > 0:
         return best_cat
     return "Other"

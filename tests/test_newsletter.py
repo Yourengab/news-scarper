@@ -119,7 +119,16 @@ def test_newsletter_empty_digest(tmp_path: Path) -> None:
 
 
 def test_classify_article_and_html_rendering() -> None:
-    cfg_cats = {"bisnis": CategoryConfig(keywords=["inflation", "earnings"])}
+    cfg_cats = {
+        "ai_ml": CategoryConfig(keywords=["llm", "generative ai", "ai agent"]),
+        "global_economy_ai": CategoryConfig(keywords=["macroeconomic", "productivity", "inflation"]),
+        "investment_markets": CategoryConfig(keywords=["etf", "stock", "venture capital"]),
+        "emerging_tech": CategoryConfig(keywords=["cybersecurity", "open source", "quantum"]),
+        "bali_culture_research": CategoryConfig(keywords=["bali", "subak", "lontar", "budaya"]),
+        "bisnis": CategoryConfig(keywords=["earnings", "merger"]),
+    }
+
+    # 1. AI article
     assert (
         classify_article(
             title="New LLM Agent Framework Released",
@@ -127,17 +136,89 @@ def test_classify_article_and_html_rendering() -> None:
             ai_summary="Model AI terbaru.",
             config_categories=cfg_cats,
         )
-        == "Artificial Intelligence"
+        == "AI & Machine Learning"
     )
+    # 2. Global economy article
     assert (
         classify_article(
-            title="Q4 Earnings Beat Expectations",
-            rss_summary="Inflation cools down.",
-            ai_summary="Laba perusahaan meningkat.",
+            title="Federal Reserve Holds Interest Rate Amid Inflation",
+            rss_summary="Macroeconomic outlook for 2027.",
+            ai_summary="Bank sentral mempertahankan suku bunga.",
             config_categories=cfg_cats,
         )
-        == "Business & Economy"
+        == "Global Economy & AI"
     )
+    # 3. Economy + AI article
+    assert (
+        classify_article(
+            title="How Generative AI Boosts Macroeconomic Productivity",
+            rss_summary="Impact on global labor and GDP.",
+            ai_summary="AI meningkatkan produktivitas tenaga kerja global.",
+            config_categories=cfg_cats,
+        )
+        == "Global Economy & AI"
+    )
+    # 4. Investment article
+    assert (
+        classify_article(
+            title="Tech ETF Inflows Surge as Venture Capital Rebounds",
+            rss_summary="Stock and bond markets rally.",
+            ai_summary="Investasi pasar modal meningkat.",
+            config_categories=cfg_cats,
+        )
+        == "Investment & Financial Markets"
+    )
+    # 5. Cybersecurity article
+    assert (
+        classify_article(
+            title="Zero-Day Vulnerability Found in Enterprise VPN",
+            rss_summary="Cybersecurity researchers warn of ransomware.",
+            ai_summary="Kerentanan keamanan baru ditemukan.",
+            config_categories=cfg_cats,
+        )
+        == "Emerging Technology"
+    )
+    # 6. Software / open source article
+    assert (
+        classify_article(
+            title="Major Open Source Cloud Database Release",
+            rss_summary="Software engineering improvements.",
+            ai_summary="Rilis perangkat lunak open source.",
+            config_categories=cfg_cats,
+        )
+        == "Emerging Technology"
+    )
+    # 7. Bali culture article
+    assert (
+        classify_article(
+            title="Pelestarian Lontar dan Aksara Bali di Era Digital",
+            rss_summary="Upaya menjaga warisan budaya dan tradisi.",
+            ai_summary="Digitalisasi manuskrip lontar Bali.",
+            config_categories=cfg_cats,
+        )
+        == "Bali Culture & Research"
+    )
+    # 8. Bali academic research article
+    assert (
+        classify_article(
+            title="Kajian Antropologi Sistem Subak di Bali",
+            rss_summary="Penelitian jurnal akademik tentang pertanian tradisional.",
+            ai_summary="Riset subak sebagai warisan budaya Bali.",
+            config_categories=cfg_cats,
+        )
+        == "Bali Culture & Research"
+    )
+    # 9. Bali non-cultural news must NOT go to Bali Culture & Research
+    assert (
+        classify_article(
+            title="Kemacetan Lalu Lintas di Bali Menjelang Akhir Pekan",
+            rss_summary="Cuaca cerah di sekitar jalan utama.",
+            ai_summary="Arus kendaraan di Bali terpantau padat.",
+            config_categories=cfg_cats,
+        )
+        != "Bali Culture & Research"
+    )
+    # 10. Unmatched general article -> Other
     assert (
         classify_article(
             title="Local Flower Festival",
@@ -154,7 +235,7 @@ def test_classify_article_and_html_rendering() -> None:
             "source_name": "The Verge",
             "published_at": "2026-12-09T05:00:00+00:00",
             "ai_summary": "Kerentanan keamanan baru ditemukan.",
-            "rss_summary": "Security alert.",
+            "rss_summary": "Cybersecurity alert.",
             "url_canonical": "https://example.com/sec",
         }
     ]
@@ -173,7 +254,7 @@ def test_classify_article_and_html_rendering() -> None:
     )
     assert "NEWSBOT DAILY BRIEFING" in html
     assert "style=" in html
-    assert "Cybersecurity" in html
+    assert "Emerging Technology" in html
     assert "Zero-Day Vulnerability Found" in html
     assert "Baca Artikel" in html
     assert "Generated by Newsbot on 2026-12-09T06:00:00+00:00" in html
