@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from typing import Any
 
 import httpx
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from newsbot.config import OllamaConfig
 from newsbot.logging_setup import log_kv
@@ -54,10 +55,43 @@ class ExtractedEntity(BaseModel):
     attributes: dict[str, str] = Field(default_factory=dict)
     evidence_quote: str = ""
 
+    @field_validator("attributes", mode="before")
+    @classmethod
+    def _normalize_attributes(cls, raw: Any) -> dict[str, str]:
+        if not isinstance(raw, dict):
+            return {}
+        normalized: dict[str, str] = {}
+        for k, v in raw.items():
+            if v is None:
+                continue
+            key = str(k).strip()
+            if not key:
+                continue
+            if isinstance(v, list):
+                normalized[key] = json.dumps(v, ensure_ascii=False)
+            elif isinstance(v, dict):
+                normalized[key] = json.dumps(v, ensure_ascii=False)
+            else:
+                normalized[key] = str(v).strip()
+        return normalized
+
 
 class ExtractionResult(BaseModel):
     is_relevant: bool = False
     entities: list[ExtractedEntity] = Field(default_factory=list)
+
+
+def _clean_json_text(raw: str) -> str:
+    """Strip markdown code fences and extract the outermost JSON object."""
+    text = (raw or "").strip()
+    fence_match = re.search(r"```(?:json)?\s*(.*?)\s*```", text, re.DOTALL | re.IGNORECASE)
+    if fence_match:
+        text = fence_match.group(1).strip()
+    start = text.find("{")
+    end = text.rfind("}")
+    if start != -1 and end != -1 and end > start:
+        text = text[start : end + 1]
+    return text
 
 
 class CulturalExtractor:
@@ -110,7 +144,7 @@ class CulturalExtractor:
             )
             resp.raise_for_status()
             payload = resp.json()
-            raw_json = (payload.get("response") or "").strip()
+            raw_json = _clean_json_text(payload.get("response") or "")
             parsed = json.loads(raw_json)
             return ExtractionResult.model_validate(parsed)
         except Exception as exc:

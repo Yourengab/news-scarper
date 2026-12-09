@@ -114,6 +114,10 @@ def collect_cultural_dataset(
                 )
 
                 for ent in extraction.entities:
+                    evidence_text = ent.evidence_quote.strip()
+                    if not evidence_text:
+                        continue
+
                     cat_id = repo.get_or_create_category(ent.category)
                     loc_id = (
                         repo.get_or_create_location(name=ent.location, province="Bali")
@@ -133,7 +137,6 @@ def collect_cultural_dataset(
                         if k and v:
                             repo.add_attribute(entity_id=entity_id, attr_key=k, attr_value=v)
 
-                    evidence_text = ent.evidence_quote.strip() or page.content[:300]
                     repo.add_evidence(
                         entity_id=entity_id,
                         source_id=src_id,

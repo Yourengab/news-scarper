@@ -111,3 +111,38 @@ def test_discover_from_sitemap() -> None:
     urls = discover_from_sitemap(sitemap_url="https://example.com/sitemap.xml", limit=5)
     assert len(urls) == 2
     assert urls[0].url == "https://example.com/bali/subak"
+
+
+@respx.mock
+def test_extractor_handles_code_fences_list_attributes_and_malformed_json() -> None:
+    from newsbot.cultural.extractor import CulturalExtractor
+
+    fenced_response = """```json
+    {
+      "is_relevant": true,
+      "entities": [
+        {
+          "name": "Canang Sari",
+          "entity_type": "object",
+          "category": "Tradisi",
+          "attributes": {"components": ["janur", "bunga", "porosan"]},
+          "evidence_quote": "Canang sari terbuat dari janur."
+        }
+      ]
+    }
+    ```"""
+    respx.post("http://127.0.0.1:11434/api/generate").mock(
+        side_effect=[
+            httpx.Response(200, json={"response": fenced_response}),
+            httpx.Response(200, json={"response": '{"is_relevant": true, "entities": [{"name": "Unterminated'}),
+        ]
+    )
+
+    with CulturalExtractor() as ext:
+        res1 = ext.extract(title="Canang", url="https://example.com/1", text="Canang sari terbuat dari janur.")
+        assert res1.is_relevant is True
+        assert res1.entities[0].attributes["components"] == '["janur", "bunga", "porosan"]'
+
+        res2 = ext.extract(title="Broken", url="https://example.com/2", text="Some text")
+        assert res2.is_relevant is False
+        assert res2.entities == []
