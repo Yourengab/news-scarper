@@ -61,6 +61,8 @@ class OllamaConfig(BaseModel):
     base_url: str = "http://127.0.0.1:11434"
     model: str = "qwen3:4b"
     timeout: float = 180.0
+    num_ctx: int = Field(default=4096, gt=0)
+    num_predict: int = Field(default=300, gt=0)
 
 
 class AppConfig(BaseModel):
@@ -104,6 +106,8 @@ def load_config(
         base_url=os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434"),
         model=os.getenv("OLLAMA_MODEL", "qwen3:4b"),
         timeout=float(os.getenv("OLLAMA_TIMEOUT", "180") or "180"),
+        num_ctx=int(os.getenv("OLLAMA_NUM_CTX", "4096") or "4096"),
+        num_predict=int(os.getenv("OLLAMA_NUM_PREDICT", "300") or "300"),
     )
 
     return AppConfig(**raw, notifications=notifications, ollama=ollama)

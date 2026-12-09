@@ -20,11 +20,12 @@ FALLBACK_UNAVAILABLE_TEXT = "Ringkasan tidak tersedia."
 
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+")
 
-PROMPT_TEMPLATE = """Ringkas artikel berikut dalam bahasa Indonesia menjadi satu paragraf singkat (2 hingga 4 kalimat).
+PROMPT_TEMPLATE = """Ringkas artikel berikut ke dalam SATU paragraf berisi 2 hingga 4 kalimat.
 Aturan ketat:
-- Jelaskan topik utama, apa yang terjadi, serta pihak, organisasi, teknologi, atau entitas penting yang terlibat.
-- Jelaskan implikasi penting jika didukung oleh isi artikel.
-- Hanya gunakan fakta dari teks artikel yang diberikan; jangan mengarang informasi, asumsi, atau opini pribadi.
+- WAJIB menjawab dalam bahasa Indonesia yang natural dan mudah dibaca. Bahasa artikel sumber tidak menentukan bahasa output; meskipun artikel asli berbahasa Inggris atau bahasa lain, output tetap harus berbahasa Indonesia.
+- Jangan menyalin kalimat bahasa Inggris dari artikel, kecuali nama resmi, istilah teknis, atau kutipan yang memang perlu dipertahankan.
+- Jelaskan topik utama, apa yang terjadi, pihak/organisasi/teknologi penting yang terlibat, serta implikasi penting jika didukung oleh isi artikel.
+- Jangan mengarang fakta, angka, tanggal, atau atribusi, dan jangan menambahkan opini pribadi.
 - Jangan gunakan frasa pembuka seperti "Artikel ini membahas" atau sejenisnya.
 - Kembalikan HANYA teks ringkasan tanpa judul markdown, poin-poin, atau komentar tambahan.
 
@@ -112,6 +113,10 @@ class OllamaSummarizer:
                 "model": self.cfg.model,
                 "prompt": prompt,
                 "stream": False,
+                "options": {
+                    "num_ctx": self.cfg.num_ctx,
+                    "num_predict": self.cfg.num_predict,
+                },
             },
         )
         resp.raise_for_status()

@@ -1,7 +1,10 @@
+import json
 from pathlib import Path
 
 import httpx
+import pytest
 import respx
+from pydantic import ValidationError
 
 from newsbot.config import AppConfig, GlobalConfig, OllamaConfig, SourceConfig
 from newsbot.store.db import Database
@@ -65,6 +68,12 @@ def test_summarizer_success_and_reuse_and_regeneration(tmp_path: Path) -> None:
         stats1 = run_summarize(db=db, config=cfg, run_id=run_id)
         assert stats1 == {"total": 1, "success": 1, "reused": 0, "fallback": 0, "failed": 0}
         assert gen_route.call_count == 1
+
+        sent_payload = json.loads(gen_route.calls[0].request.content.decode("utf-8"))
+        assert sent_payload["model"] == "qwen3:4b"
+        assert sent_payload["stream"] is False
+        assert sent_payload["options"] == {"num_ctx": 4096, "num_predict": 300}
+        assert "WAJIB menjawab dalam bahasa Indonesia" in sent_payload["prompt"]
 
         row = db.get_article_summary(aid)
         assert row is not None
@@ -159,3 +168,10 @@ def test_summarizer_long_article_chunking(tmp_path: Path) -> None:
         assert stats["success"] == 1
         # 2 chunks + 1 synthesis call = 3 calls
         assert gen_route.call_count == 3
+
+
+def test_ollama_config_positive_integer_validation() -> None:
+    with pytest.raises(ValidationError):
+        OllamaConfig(num_ctx=0)
+    with pytest.raises(ValidationError):
+        OllamaConfig(num_predict=-10)
