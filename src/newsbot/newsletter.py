@@ -8,6 +8,7 @@ from collections import OrderedDict
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from premailer import transform
@@ -265,11 +266,29 @@ def classify_article(
     return "Other"
 
 
+WITA_TZ = ZoneInfo("Asia/Makassar")
+
+
+def _format_wita_timestamp(ts_str: str | None = None) -> str:
+    """Format an ISO timestamp (or current time) in Asia/Makassar (WITA)."""
+    if not ts_str:
+        return datetime.now(WITA_TZ).isoformat(timespec="seconds")
+    try:
+        dt = datetime.fromisoformat(ts_str)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(WITA_TZ).isoformat(timespec="seconds")
+    except ValueError:
+        return ts_str
+
+
 def _format_published_date(published_at: str | None) -> str:
     if not published_at:
         return "Unknown"
     try:
         dt = datetime.fromisoformat(published_at)
+        if dt.tzinfo is not None:
+            dt = dt.astimezone(WITA_TZ)
         return dt.strftime("%d %B %Y")
     except ValueError:
         return published_at
@@ -338,7 +357,7 @@ def format_newsletter(
 ) -> tuple[str, str]:
     """Build (subject, plain_text_body) for a pipeline run."""
     subject = f"Newsbot Daily Briefing - Run #{run_id}"
-    ts = run_timestamp or datetime.now(timezone.utc).isoformat(timespec="seconds")
+    ts = _format_wita_timestamp(run_timestamp)
     s = _extract_summary_stats(stats)
     grouped = _group_articles_by_category(articles, config_categories=config_categories)
 
@@ -405,7 +424,7 @@ def format_newsletter_html(
 ) -> str:
     """Render Jinja2 HTML newsletter and inline CSS with premailer."""
     subject = f"Newsbot Daily Briefing - Run #{run_id}"
-    ts = run_timestamp or datetime.now(timezone.utc).isoformat(timespec="seconds")
+    ts = _format_wita_timestamp(run_timestamp)
     s = _extract_summary_stats(stats)
     grouped = _group_articles_by_category(articles, config_categories=config_categories)
 
@@ -447,7 +466,7 @@ def send_newsletter_for_run(
         article_count=len(articles),
     )
 
-    ts = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    ts = _format_wita_timestamp()
     subject, body = format_newsletter(
         run_id=run_id,
         run_status=run_status,
