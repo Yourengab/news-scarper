@@ -2,7 +2,7 @@
 name = "newsbot"
 version = "0.1.0"
 description = "Daily RSS news scraping pipeline with SQLite storage and Typer CLI"
-readme = "PRD.md"
+readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "feedparser>=6.0.11",
