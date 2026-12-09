@@ -10,6 +10,8 @@ from typing import Optional
 import typer
 
 from newsbot.config import load_config
+from newsbot.cultural.collector import collect_cultural_dataset
+from newsbot.cultural.discovery import DEFAULT_CULTURAL_QUERIES
 from newsbot.cultural.export import export_cultural_dataset
 from newsbot.cultural.repo import CulturalRepository
 from newsbot.logging_setup import setup_logging
@@ -195,6 +197,40 @@ def cultural_export(
         repo = CulturalRepository(db)
         count = export_cultural_dataset(repo=repo, output_path=output, fmt=format)
     typer.echo(f"Exported {count} cultural entities to {output}")
+
+
+@cultural_app.command("collect")
+def cultural_collect(
+    limit: int = typer.Option(20, "--limit", help="Maximum discovered URLs to process."),
+    config_path: str = typer.Option("config/config.yaml", "--config", help="Path to config.yaml."),
+) -> None:
+    """Discover, scrape, and extract Bali cultural entities into SQLite."""
+    setup_logging()
+    cfg = load_config(config_path)
+    with Database(cfg.global_cfg.db_path) as db:
+        stats = collect_cultural_dataset(db=db, config=cfg, limit=limit)
+    typer.echo(f"Cultural collection finished: {stats}")
+
+
+@cultural_app.command("sources")
+def cultural_sources(
+    config_path: str = typer.Option("config/config.yaml", "--config", help="Path to config.yaml."),
+) -> None:
+    """List discovery queries and recorded cultural sources."""
+    cfg = load_config(config_path)
+    typer.echo("Default discovery queries:")
+    for q in DEFAULT_CULTURAL_QUERIES:
+        typer.echo(f"  - {q}")
+    with Database(cfg.global_cfg.db_path) as db:
+        rows = db.conn.execute(
+            "SELECT id, name, url, access_method FROM cultural_sources ORDER BY id ASC"
+        ).fetchall()
+    typer.echo("Recorded cultural sources:")
+    if not rows:
+        typer.echo("  (none)")
+    else:
+        for r in rows:
+            typer.echo(f"  [{r['id']}] {r['name']} ({r['access_method']}) | {r['url']}")
 
 
 if __name__ == "__main__":
