@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import logging
+import os
 import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
-from urllib.parse import parse_qs, unquote, urljoin, urlparse
+from urllib.parse import quote, urljoin, urlparse
 
 import feedparser
 import httpx
@@ -24,8 +25,8 @@ DEFAULT_CULTURAL_QUERIES: tuple[str, ...] = (
     "subak arsitektur tradisional bali",
 )
 
-_DDG_HTML_URL = "https://html.duckduckgo.com/html/"
-_HREF_RE = re.compile(r'href=["\'](https?://[^"\']+|/l/\?[^"\']+)["\']', re.IGNORECASE)
+_WIKIPEDIA_SEARCH_API = "https://id.wikipedia.org/w/api.php"
+_BRAVE_SEARCH_API = "https://api.search.brave.com/res/v1/web/search"
 
 
 @dataclass(frozen=True)
@@ -35,18 +36,6 @@ class DiscoveredURL:
     source_hint: str
 
 
-def _extract_ddg_target(href: str) -> str | None:
-    if href.startswith("/l/?"):
-        qs = parse_qs(urlparse(href).query)
-        uddg = qs.get("uddg")
-        if uddg:
-            return unquote(uddg[0])
-        return None
-    if href.startswith("http"):
-        return href
-    return None
-
-
 def discover_from_search(
     *,
     queries: list[str] | tuple[str, ...] = DEFAULT_CULTURAL_QUERIES,
@@ -54,31 +43,51 @@ def discover_from_search(
     user_agent: str = "newsbot/1.0",
     client: httpx.Client | None = None,
 ) -> list[DiscoveredURL]:
-    """Discover URLs using DuckDuckGo HTML search."""
+    """Discover URLs using Brave Search API (if key set) or Wikipedia Search API (no key)."""
     owns_client = client is None
     if owns_client:
         client = httpx.Client(headers={"User-Agent": user_agent}, timeout=15.0, follow_redirects=True)
 
+    brave_key = os.getenv("BRAVE_SEARCH_API_KEY", "").strip()
     results: list[DiscoveredURL] = []
     seen: set[str] = set()
     try:
         for query in queries:
             try:
-                resp = client.get(_DDG_HTML_URL, params={"q": query})
-                resp.raise_for_status()
-                count = 0
-                for match in _HREF_RE.finditer(resp.text):
-                    target = _extract_ddg_target(match.group(1))
-                    if not target or "duckduckgo.com" in target:
-                        continue
+                if brave_key:
+                    resp = client.get(
+                        _BRAVE_SEARCH_API,
+                        params={"q": query, "count": str(limit_per_query)},
+                        headers={"X-Subscription-Token": brave_key, "Accept": "application/json"},
+                    )
+                    resp.raise_for_status()
+                    items = resp.json().get("web", {}).get("results", [])
+                    candidate_urls = [item.get("url", "") for item in items]
+                else:
+                    resp = client.get(
+                        _WIKIPEDIA_SEARCH_API,
+                        params={
+                            "action": "query",
+                            "list": "search",
+                            "srsearch": query,
+                            "srlimit": str(limit_per_query),
+                            "format": "json",
+                        },
+                    )
+                    resp.raise_for_status()
+                    items = resp.json().get("query", {}).get("search", [])
+                    candidate_urls = [
+                        f"https://id.wikipedia.org/wiki/{quote(item['title'].replace(' ', '_'))}"
+                        for item in items
+                        if item.get("title")
+                    ]
+
+                for target in candidate_urls:
                     canon = canonicalize_url(target)
                     if not canon or canon in seen:
                         continue
                     seen.add(canon)
                     results.append(DiscoveredURL(url=canon, method="search", source_hint=query))
-                    count += 1
-                    if count >= limit_per_query:
-                        break
             except Exception as exc:
                 log_kv(logger, logging.WARNING, "cultural_search_failed", query=query, error=str(exc))
     finally:

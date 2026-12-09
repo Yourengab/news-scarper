@@ -23,17 +23,21 @@ def test_cultural_collector_end_to_end_with_mocks(tmp_path: Path) -> None:
         }
     )
 
-    # Mock DuckDuckGo search returning 2 URLs
-    ddg_html = """
-    <html><body>
-      <a href="/l/?uddg=https%3A%2F%2Fbudaya.example.com%2Fbanten-canang">Canang Sari</a>
-      <a href="/l/?uddg=https%3A%2F%2Fbudaya.example.com%2Fgagal">Broken Page</a>
-    </body></html>
-    """
-    respx.get("https://html.duckduckgo.com/html/").mock(
-        return_value=httpx.Response(200, text=ddg_html)
+    # Mock Wikipedia Search API returning 2 pages
+    respx.get("https://id.wikipedia.org/w/api.php").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "query": {
+                    "search": [
+                        {"title": "Canang sari"},
+                        {"title": "Halaman Rusak"},
+                    ]
+                }
+            },
+        )
     )
-    respx.get("https://budaya.example.com/robots.txt").mock(
+    respx.get("https://id.wikipedia.org/robots.txt").mock(
         return_value=httpx.Response(404)
     )
 
@@ -49,10 +53,10 @@ def test_cultural_collector_end_to_end_with_mocks(tmp_path: Path) -> None:
       </p>
     </article></body></html>
     """
-    respx.get("https://budaya.example.com/banten-canang").mock(
+    respx.get("https://id.wikipedia.org/wiki/Canang_sari").mock(
         return_value=httpx.Response(200, text=article_html)
     )
-    respx.get("https://budaya.example.com/gagal").mock(
+    respx.get("https://id.wikipedia.org/wiki/Halaman_Rusak").mock(
         return_value=httpx.Response(404)
     )
 
