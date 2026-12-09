@@ -14,7 +14,12 @@ from newsbot.logging_setup import log_kv
 logger = logging.getLogger(__name__)
 
 
-def send_notification(cfg: NotificationConfig, title: str, body: str) -> bool:
+def send_notification(
+    cfg: NotificationConfig,
+    title: str,
+    body: str,
+    html_body: str | None = None,
+) -> bool:
     """Send a notification via ntfy or SMTP if configured. Returns True if sent."""
     if cfg.ntfy_url and cfg.ntfy_topic:
         url = f"{cfg.ntfy_url.rstrip('/')}/{cfg.ntfy_topic.lstrip('/')}"
@@ -33,6 +38,8 @@ def send_notification(cfg: NotificationConfig, title: str, body: str) -> bool:
         msg["From"] = cfg.smtp_from
         msg["To"] = cfg.smtp_to
         msg.set_content(body)
+        if html_body:
+            msg.add_alternative(html_body, subtype="html")
         try:
             with smtplib.SMTP(cfg.smtp_host, cfg.smtp_port, timeout=15) as server:
                 server.starttls()

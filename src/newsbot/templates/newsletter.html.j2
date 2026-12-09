@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ subject }}</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #f4f5f7;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: #1f2937;
+    }
+    .wrapper {
+      width: 100%;
+      background-color: #f4f5f7;
+      padding: 24px 12px;
+    }
+    .container {
+      width: 100%;
+      max-width: 640px;
+      margin: 0 auto;
+      background-color: #ffffff;
+      border-radius: 8px;
+      border: 1px solid #e5e7eb;
+      overflow: hidden;
+    }
+    .header {
+      background-color: #1e3a8a;
+      color: #ffffff;
+      padding: 24px 28px;
+    }
+    .header-brand {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      margin: 0 0 6px 0;
+      color: #ffffff;
+    }
+    .header-meta {
+      font-size: 13px;
+      color: #dbeafe;
+      margin: 0;
+    }
+    .section {
+      padding: 20px 28px;
+    }
+    .section-title {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #4b5563;
+      margin: 0 0 12px 0;
+    }
+    .stat-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 8px;
+    }
+    .stat-card {
+      background-color: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 10px 12px;
+      text-align: center;
+      width: 25%;
+    }
+    .stat-value {
+      font-size: 18px;
+      font-weight: 700;
+      color: #2563eb;
+      margin: 0;
+    }
+    .stat-label {
+      font-size: 11px;
+      color: #6b7280;
+      margin: 4px 0 0 0;
+    }
+    .category-badge {
+      display: inline-block;
+      background-color: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+      border-radius: 4px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      margin: 16px 0 12px 0;
+    }
+    .article-card {
+      width: 100%;
+      border: 1px solid #e5e7eb;
+      border-radius: 6px;
+      background-color: #ffffff;
+      margin-bottom: 14px;
+    }
+    .article-inner {
+      padding: 16px 18px;
+    }
+    .article-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #111827;
+      margin: 0 0 6px 0;
+      line-height: 1.4;
+    }
+    .article-meta {
+      font-size: 12px;
+      color: #6b7280;
+      margin: 0 0 10px 0;
+    }
+    .article-summary {
+      font-size: 14px;
+      line-height: 1.6;
+      color: #374151;
+      margin: 0 0 14px 0;
+    }
+    .btn-read {
+      display: inline-block;
+      background-color: #2563eb;
+      color: #ffffff;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 5px;
+    }
+    .empty-box {
+      background-color: #f9fafb;
+      border: 1px dashed #d1d5db;
+      border-radius: 6px;
+      padding: 20px;
+      text-align: center;
+      color: #6b7280;
+      font-size: 14px;
+    }
+    .footer {
+      background-color: #f9fafb;
+      border-top: 1px solid #e5e7eb;
+      padding: 16px 28px;
+      font-size: 12px;
+      color: #6b7280;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <table role="presentation" class="wrapper" cellpadding="0" cellspacing="0" border="0">
+    <tr>
+      <td align="center">
+        <table role="presentation" class="container" cellpadding="0" cellspacing="0" border="0">
+          <!-- Header -->
+          <tr>
+            <td class="header">
+              <p class="header-brand">NEWSBOT DAILY BRIEFING</p>
+              <p class="header-meta">Run #{{ run_id }} &bull; Status: {{ run_status | upper }} &bull; {{ run_timestamp }}</p>
+            </td>
+          </tr>
+
+          <!-- Pipeline Statistics -->
+          <tr>
+            <td class="section">
+              <p class="section-title">Pipeline Statistics</p>
+              <table role="presentation" class="stat-table" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td class="stat-card">
+                    <p class="stat-value">{{ stats.feeds_ok }}/{{ stats.feeds_processed }}</p>
+                    <p class="stat-label">Feeds OK</p>
+                  </td>
+                  <td class="stat-card">
+                    <p class="stat-value">{{ stats.discovered }}</p>
+                    <p class="stat-label">Discovered</p>
+                  </td>
+                  <td class="stat-card">
+                    <p class="stat-value">{{ stats.selected }}</p>
+                    <p class="stat-label">Selected</p>
+                  </td>
+                  <td class="stat-card">
+                    <p class="stat-value">{{ stats.summarized }}</p>
+                    <p class="stat-label">Summarized</p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Article Digest -->
+          <tr>
+            <td class="section" style="padding-top: 0;">
+              {% if not grouped_articles %}
+                <div class="empty-box">
+                  No articles were available for this run.
+                </div>
+              {% else %}
+                {% for category, items in grouped_articles.items() %}
+                  <div>
+                    <span class="category-badge">{{ category }}</span>
+                  </div>
+                  {% for item in items %}
+                    <table role="presentation" class="article-card" cellpadding="0" cellspacing="0" border="0">
+                      <tr>
+                        <td class="article-inner">
+                          <p class="article-title">{{ item.title }}</p>
+                          <p class="article-meta">{{ item.source_name }} &bull; {{ item.published_display }}</p>
+                          <p class="article-summary">{{ item.summary_text }}</p>
+                          <a href="{{ item.url_canonical }}" class="btn-read">Baca Artikel &rarr;</a>
+                        </td>
+                      </tr>
+                    </table>
+                  {% endfor %}
+                {% endfor %}
+              {% endif %}
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td class="footer">
+              Generated by Newsbot on {{ run_timestamp }}
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
