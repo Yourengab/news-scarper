@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import logging
 import os
+import random
 import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
-from urllib.parse import quote, urljoin, urlparse
+from urllib.parse import urljoin, urlparse
 
 import feedparser
 import httpx
@@ -19,12 +20,30 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_CULTURAL_QUERIES: tuple[str, ...] = (
     "tradisi adat budaya bali",
-    "banten upakara bali",
-    "gamelan seni tari bali",
+    "banten upakara yadnya bali",
+    "gamelan gong kebyar seni musik bali",
     "lontar aksara sastra bali",
-    "subak arsitektur tradisional bali",
+    "subak sistem irigasi tradisional bali",
+    "arsitektur tradisional bali asta kosala kosali",
+    "awig-awig desa adat bali",
+    "keris tenun endek songket kerajinan bali",
+    "kuliner tradisional lawar babi guling jaja bali",
+    "usada pengobatan tradisional bali",
+    "tari legong kecak barong pertunjukan bali",
+    "prasasti sejarah kerajaan kuno bali",
+    "kalender saka wariga astronomi lokal bali",
 )
 
+
+def select_varied_queries(count: int = 5) -> list[str]:
+    """Select a varied subset of cultural queries for each run."""
+    pool = list(DEFAULT_CULTURAL_QUERIES)
+    if count >= len(pool):
+        random.shuffle(pool)
+        return pool
+    return random.sample(pool, count)
+
+_TAVILY_SEARCH_API = "https://api.tavily.com/search"
 _WIKIPEDIA_SEARCH_API = "https://id.wikipedia.org/w/api.php"
 _BRAVE_SEARCH_API = "https://api.search.brave.com/res/v1/web/search"
 
@@ -43,18 +62,32 @@ def discover_from_search(
     user_agent: str = "newsbot/1.0",
     client: httpx.Client | None = None,
 ) -> list[DiscoveredURL]:
-    """Discover URLs using Brave Search API (if key set) or Wikipedia Search API (no key)."""
+    """Discover URLs using Tavily API (if key set), Brave API, or Wikipedia Search fallback."""
     owns_client = client is None
     if owns_client:
         client = httpx.Client(headers={"User-Agent": user_agent}, timeout=15.0, follow_redirects=True)
 
+    tavily_key = os.getenv("TAVILY_API_KEY", "").strip()
     brave_key = os.getenv("BRAVE_SEARCH_API_KEY", "").strip()
     results: list[DiscoveredURL] = []
     seen: set[str] = set()
     try:
         for query in queries:
             try:
-                if brave_key:
+                if tavily_key:
+                    resp = client.post(
+                        _TAVILY_SEARCH_API,
+                        json={
+                            "api_key": tavily_key,
+                            "query": query,
+                            "max_results": limit_per_query,
+                            "search_depth": "basic",
+                        },
+                    )
+                    resp.raise_for_status()
+                    items = resp.json().get("results", [])
+                    candidate_urls = [item.get("url", "") for item in items]
+                elif brave_key:
                     resp = client.get(
                         _BRAVE_SEARCH_API,
                         params={"q": query, "count": str(limit_per_query)},
@@ -64,23 +97,13 @@ def discover_from_search(
                     items = resp.json().get("web", {}).get("results", [])
                     candidate_urls = [item.get("url", "") for item in items]
                 else:
-                    resp = client.get(
-                        _WIKIPEDIA_SEARCH_API,
-                        params={
-                            "action": "query",
-                            "list": "search",
-                            "srsearch": query,
-                            "srlimit": str(limit_per_query),
-                            "format": "json",
-                        },
+                    log_kv(
+                        logger,
+                        logging.WARNING,
+                        "cultural_search_no_api_key",
+                        message="Set TAVILY_API_KEY in .env for web discovery",
                     )
-                    resp.raise_for_status()
-                    items = resp.json().get("query", {}).get("search", [])
-                    candidate_urls = [
-                        f"https://id.wikipedia.org/wiki/{quote(item['title'].replace(' ', '_'))}"
-                        for item in items
-                        if item.get("title")
-                    ]
+                    return []
 
                 for target in candidate_urls:
                     canon = canonicalize_url(target)

@@ -12,7 +12,8 @@ from newsbot.store.db import Database
 
 
 @respx.mock
-def test_cultural_collector_end_to_end_with_mocks(tmp_path: Path) -> None:
+def test_cultural_collector_end_to_end_with_mocks(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("TAVILY_API_KEY", "tvly-test-key")
     cfg = AppConfig(
         **{
             "global": GlobalConfig(
@@ -23,23 +24,20 @@ def test_cultural_collector_end_to_end_with_mocks(tmp_path: Path) -> None:
         }
     )
 
-    # Mock Wikipedia Search API returning 2 pages
-    respx.get("https://id.wikipedia.org/w/api.php").mock(
+    # Mock Tavily Search API returning diverse domains
+    respx.post("https://api.tavily.com/search").mock(
         return_value=httpx.Response(
             200,
             json={
-                "query": {
-                    "search": [
-                        {"title": "Canang sari"},
-                        {"title": "Halaman Rusak"},
-                    ]
-                }
+                "results": [
+                    {"url": "https://disbud.baliprov.go.id/banten-canang"},
+                    {"url": "https://jurnal.isi-dps.ac.id/gagal"},
+                ]
             },
         )
     )
-    respx.get("https://id.wikipedia.org/robots.txt").mock(
-        return_value=httpx.Response(404)
-    )
+    respx.get("https://disbud.baliprov.go.id/robots.txt").mock(return_value=httpx.Response(404))
+    respx.get("https://jurnal.isi-dps.ac.id/robots.txt").mock(return_value=httpx.Response(404))
 
     article_html = """
     <html><head><title>Canang Sari dalam Tradisi Bali</title></head>
@@ -53,10 +51,10 @@ def test_cultural_collector_end_to_end_with_mocks(tmp_path: Path) -> None:
       </p>
     </article></body></html>
     """
-    respx.get("https://id.wikipedia.org/wiki/Canang_sari").mock(
+    respx.get("https://disbud.baliprov.go.id/banten-canang").mock(
         return_value=httpx.Response(200, text=article_html)
     )
-    respx.get("https://id.wikipedia.org/wiki/Halaman_Rusak").mock(
+    respx.get("https://jurnal.isi-dps.ac.id/gagal").mock(
         return_value=httpx.Response(404)
     )
 
@@ -96,6 +94,15 @@ def test_cultural_collector_end_to_end_with_mocks(tmp_path: Path) -> None:
         assert ent is not None
         assert ent["entity_type"] == "object"
 
+        # Second run with same URLs must skip already-collected URL
+        stats2 = collect_cultural_dataset(
+            db=db,
+            config=cfg,
+            limit=5,
+            queries=("banten canang sari bali",),
+        )
+        assert stats2["skipped_existing"] == 1
+
 
 @respx.mock
 def test_discover_from_sitemap() -> None:
@@ -111,6 +118,29 @@ def test_discover_from_sitemap() -> None:
     urls = discover_from_sitemap(sitemap_url="https://example.com/sitemap.xml", limit=5)
     assert len(urls) == 2
     assert urls[0].url == "https://example.com/bali/subak"
+
+
+@respx.mock
+def test_discover_from_tavily_search(monkeypatch) -> None:
+    from newsbot.cultural.discovery import discover_from_search
+
+    monkeypatch.setenv("TAVILY_API_KEY", "tvly-test-key")
+    respx.post("https://api.tavily.com/search").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "results": [
+                    {"url": "https://disbud.baliprov.go.id/banten"},
+                    {"url": "https://jurnal.isi-dps.ac.id/index.php/mudra/article/1"},
+                ]
+            },
+        )
+    )
+    urls = discover_from_search(queries=("banten bali",), limit_per_query=5)
+    assert [u.url for u in urls] == [
+        "https://disbud.baliprov.go.id/banten",
+        "https://jurnal.isi-dps.ac.id/index.php/mudra/article/1",
+    ]
 
 
 @respx.mock

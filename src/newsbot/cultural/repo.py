@@ -296,6 +296,11 @@ class CulturalRepository:
             "SELECT * FROM cultural_entities WHERE slug = ?", (slug,)
         ).fetchone()
 
+    def get_collected_source_urls(self) -> set[str]:
+        """Return all source URLs already recorded in cultural_evidence."""
+        rows = self.conn.execute("SELECT DISTINCT source_url FROM cultural_evidence").fetchall()
+        return {str(r["source_url"]) for r in rows}
+
     def get_stats(self) -> dict[str, int]:
         tables = (
             "cultural_categories",

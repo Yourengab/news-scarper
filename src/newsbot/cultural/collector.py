@@ -2,17 +2,19 @@
 
 from __future__ import annotations
 
+from collections import Counter
 import logging
 from typing import Any
+from urllib.parse import urlparse
 
 import httpx
 
 from newsbot.config import AppConfig
 from newsbot.cultural.discovery import (
-    DEFAULT_CULTURAL_QUERIES,
     DiscoveredURL,
     discover_from_rss,
     discover_from_search,
+    select_varied_queries,
 )
 from newsbot.cultural.extractor import CulturalExtractor
 from newsbot.cultural.repo import CulturalRepository
@@ -28,25 +30,28 @@ def collect_cultural_dataset(
     db: Database,
     config: AppConfig,
     limit: int = 20,
-    queries: list[str] | tuple[str, ...] = DEFAULT_CULTURAL_QUERIES,
+    queries: list[str] | tuple[str, ...] | None = None,
     rss_feeds: list[str] | None = None,
+    max_per_domain: int = 2,
     http_client: httpx.Client | None = None,
     ollama_client: httpx.Client | None = None,
 ) -> dict[str, int]:
     """Run discovery -> scraping -> LLM extraction -> validation -> save."""
     stats = {
         "discovered": 0,
+        "skipped_existing": 0,
         "scraped": 0,
         "relevant_pages": 0,
         "entities_saved": 0,
         "failed_pages": 0,
     }
 
+    active_queries = list(queries) if queries is not None else select_varied_queries(count=5)
     discovered: list[DiscoveredURL] = []
     discovered.extend(
         discover_from_search(
-            queries=queries,
-            limit_per_query=max(2, limit // max(1, len(queries))),
+            queries=active_queries,
+            limit_per_query=max(3, limit // max(1, len(active_queries)) + 2),
             user_agent=config.global_cfg.user_agent,
             client=http_client,
         )
@@ -60,21 +65,31 @@ def collect_cultural_dataset(
             )
         )
 
-    # Deduplicate discovered URLs and apply limit
+    repo = CulturalRepository(db)
+    already_collected = repo.get_collected_source_urls()
+
+    # Cross-run deduplication + per-domain cap before applying --limit
     unique_urls: list[DiscoveredURL] = []
     seen: set[str] = set()
+    domain_counts: Counter[str] = Counter()
     for item in discovered:
-        if item.url not in seen:
-            seen.add(item.url)
-            unique_urls.append(item)
+        if item.url in seen:
+            continue
+        seen.add(item.url)
+        if item.url in already_collected:
+            stats["skipped_existing"] += 1
+            continue
+        domain = urlparse(item.url).netloc.lower()
+        if domain_counts[domain] >= max_per_domain:
+            continue
+        domain_counts[domain] += 1
+        unique_urls.append(item)
         if len(unique_urls) >= limit:
             break
 
     stats["discovered"] = len(unique_urls)
     if not unique_urls:
         return stats
-
-    repo = CulturalRepository(db)
 
     with (
         CulturalScraper(
